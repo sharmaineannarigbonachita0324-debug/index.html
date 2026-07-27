@@ -1,1 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Concrete Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  /* ===== theme tokens ===== */
+  :root{--slab:#e6e3dc;--wet:#23231f;--slate:#55554e;--chalk:#f5f3ee;--line:#c9c5bb;--marker:#245ea8;--amber:#e8a317;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Inter',system-ui,sans-serif;color:var(--wet);
+    background:linear-gradient(var(--slab),var(--slab)),repeating-linear-gradient(0deg,#00000006 0 1px,transparent 1px 4px);}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px;}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:26px 0 14px;}
+  .brand{font-family:'Archivo';font-weight:800;font-size:26px;letter-spacing:-.02em;}
+  .brand span{color:var(--marker);}
+  .tag{font-size:14px;color:var(--slate);max-width:340px;}
+  .city{font-family:'Space Mono';font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--slate);}
+  .chalk{height:2px;background:repeating-linear-gradient(90deg,var(--marker) 0 14px,transparent 14px 22px);opacity:.6;margin:6px 0 24px;}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;}
+  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+  .panel{background:var(--chalk);border:1px solid var(--line);border-radius:4px;padding:18px;}
+  .eyebrow{font-family:'Space Mono';font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--marker);margin:0 0 10px;font-weight:700;}
+  .drop{border:2px dashed var(--line);border-radius:4px;padding:44px 20px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s;background:#fff;}
+  .drop:hover{border-color:var(--marker);background:#fbfaf7;}
+  .drop-t{font-family:'Archivo';font-weight:600;font-size:18px;margin:12px 0 4px;}
+  .drop-s{font-size:13px;color:var(--slate);}
+  .icon{width:40px;height:40px;color:var(--slate);}
+  .frame{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:4px;border:1px solid var(--line);background:#000;user-select:none;touch-action:none;cursor:ew-resize;}
+  .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;}
+  .after{clip-path:inset(0 0 0 var(--pos,55%));}
+  .badge{position:absolute;top:10px;font-family:'Space Mono';font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:4px 8px;border-radius:3px;background:rgba(35,35,31,.78);color:#fff;pointer-events:none;}
+  .badge.l{left:10px;} .badge.r{right:10px;background:rgba(36,94,168,.9);}
+  .handle{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:var(--pos,55%);transform:translateX(-1px);pointer-events:none;}
+  .knob{position:absolute;top:50%;left:var(--pos,55%);width:34px;height:34px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:2px solid var(--marker);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35);}
+  .knob:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;background:linear-gradient(90deg,var(--marker) 0 40%,transparent 40% 60%,var(--marker) 60%);}
+  .note{font-family:'Space Mono';font-size:11px;color:var(--slate);margin-top:8px;display:flex;gap:6px;align-items:flex-start;line-height:1.4;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex:none;margin-top:3px;}
+  .board{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .chip{border:1px solid var(--line);border-radius:4px;overflow:hidden;cursor:pointer;background:#fff;transition:transform .14s,box-shadow .14s;text-align:left;padding:0;font:inherit;color:inherit;}
+  .chip:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.08);}
+  .chip.on{box-shadow:0 0 0 2px var(--marker);}
+  .chip-sw{height:52px;}
+  .chip-b{padding:8px 10px;}
+  .chip-n{font-family:'Archivo';font-weight:600;font-size:13px;}
+  .chip-d{font-size:11px;color:var(--slate);line-height:1.3;margin-top:2px;}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+  .swcol{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-size:10px;color:var(--slate);width:56px;text-align:center;}
+  .swcol-c{width:40px;height:40px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);transition:box-shadow .14s;}
+  .swcol.on .swcol-c{box-shadow:0 0 0 2px var(--marker);}
+  .pat{border:1px solid var(--line);background:#fff;border-radius:3px;padding:6px 10px;font-size:12px;cursor:pointer;}
+  .pat.on{border-color:var(--marker);color:var(--marker);font-weight:600;}
+  .btn{width:100%;border:none;border-radius:4px;background:var(--marker);color:#fff;font-family:'Archivo';font-weight:600;font-size:15px;padding:14px;cursor:pointer;margin-top:16px;transition:filter .15s;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn:disabled{background:var(--line);cursor:not-allowed;color:#8a877f;}
+  .btn.ghost{background:transparent;color:var(--marker);border:1px solid var(--marker);margin-top:10px;}
+  .spec-sub{font-family:'Space Mono';font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--marker);margin-bottom:6px;}
+  .spec-t{font-family:'Archivo';font-weight:800;font-size:20px;margin:0 0 12px;}
+  .field{border-top:1px solid var(--line);padding:11px 0;}
+  .field:first-of-type{border-top:none;}
+  .field-l{font-family:'Space Mono';font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--slate);margin-bottom:3px;}
+  .field-v{font-size:14px;line-height:1.5;}
+  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  @media(max-width:520px){.inputs{grid-template-columns:1fr;}}
+  .in{border:1px solid var(--line);border-radius:4px;padding:11px;font-size:14px;background:#fff;color:var(--wet);font-family:'Inter';}
+  .in:focus{outline:2px solid var(--marker);outline-offset:-1px;}
+  .sent{background:#eef4fb;border:1px solid var(--marker);border-radius:4px;padding:16px;text-align:center;font-size:14px;}
+  .foot{font-size:11px;color:var(--slate);margin-top:26px;line-height:1.5;border-top:1px solid var(--line);padding-top:14px;}
+  .hidden{display:none;}
+  @media(prefers-reduced-motion:reduce){.chip:hover{transform:none;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- ============================================================= -->
+  <!--  CONFIG. Edit these two blocks and nothing else is required.  -->
+  <!-- ============================================================= -->
+  <script>
+    // 1) Paste your GoHighLevel Inbound Webhook trigger URL between the quotes.
+    //    In GHL: Automation > Workflows > new workflow > Inbound Webhook trigger > copy URL.
+    //    Leave it empty to just show the thank you without sending (useful for testing).
+    var WEBHOOK_URL = "https://services.leadconnectorhq.com/hooks/uXZBBzVNWeXjNUiyz9Ib/webhook-trigger/5d368389-839f-417a-ab2c-7a3961d72be4";
 
+    // 2) Branding. Change per client.
+    var BRAND = {
+      name: "Concrete Converters",
+      tagline: "See your new surface before we pour a thing",
+      city: "Pearland, TX"
+    };
+  </script>
+
+  <div class="head">
+    <div>
+      <div class="brand">Concrete<span>Visualizer</span></div>
+      <div class="tag" id="tag"></div>
+    </div>
+    <div class="city" id="city"></div>
+  </div>
+  <div class="chalk"></div>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <div class="panel">
+      <p class="eyebrow">Step 1 / Your surface today</p>
+      <div id="dropWrap">
+        <div class="drop" id="drop">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="margin:0 auto">
+            <path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+          </svg>
+          <div class="drop-t">Upload a photo of your driveway or patio</div>
+          <div class="drop-s">Straight-on daylight shots work best. JPG or PNG.</div>
+        </div>
+      </div>
+      <div id="stage" class="hidden">
+        <div class="frame" id="frame" style="--pos:55%">
+          <img id="beforeImg" alt="current surface"/>
+          <img id="afterImg" class="after" alt="new surface preview"/>
+          <span class="badge l">Before</span>
+          <span class="badge r">After</span>
+          <div class="handle"></div><div class="knob"></div>
+        </div>
+        <div class="note"><span class="dot"></span>Drag the handle to compare. Change any finish or color and the preview updates live.</div>
+        <button class="btn ghost" id="reset">Upload a different photo</button>
+      </div>
+      <input id="file" type="file" accept="image/*" class="hidden"/>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="panel">
+      <p class="eyebrow">Step 2 / Pick your finish</p>
+      <div class="board" id="board"></div>
+      <p class="eyebrow" style="margin-top:18px">Color tone</p>
+      <div class="row" id="colors"></div>
+      <div id="patternWrap">
+        <p class="eyebrow" style="margin-top:18px">Stamp pattern</p>
+        <div class="row" id="patterns"></div>
+      </div>
+      <button class="btn" id="visualize" disabled>Visualize my new surface</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="panel hidden" id="result" style="margin-top:24px">
+    <p class="spec-sub">Finish spec sheet</p>
+    <div class="spec-t" id="specTitle"></div>
+    <div class="field"><div class="field-l">Your new surface</div><div class="field-v" id="specDesc"></div></div>
+    <div class="field"><div class="field-l">Durability</div><div class="field-v" id="specDur"></div></div>
+    <div class="field"><div class="field-l">Curb appeal</div><div class="field-v" id="specVal"></div></div>
+
+    <p class="eyebrow" style="margin-top:16px">Step 3 / Get your quote</p>
+    <div id="leadForm">
+      <div class="inputs">
+        <input class="in" id="fName" placeholder="Full name"/>
+        <input class="in" id="fEmail" placeholder="Email"/>
+        <input class="in" id="fPhone" placeholder="Phone"/>
+        <input class="in" id="fZip" placeholder="Zip code"/>
+      </div>
+      <button class="btn" id="send" disabled>Send me this quote</button>
+    </div>
+    <div class="sent hidden" id="sent"></div>
+  </div>
+
+  <div class="foot">
+    Free in browser visualizer. The preview approximates color and texture so homeowners can picture
+    the finish before they call. Every quote submission is sent to your GoHighLevel workflow with the
+    finish, color, and pattern attached.
+  </div>
+</div>
+
+<script>
+(function(){
+  var FINISHES = [
+    {id:"stamped",name:"Stamped & textured",blurb:"Pressed patterns that mimic stone, slate, or plank.",swatch:"repeating-linear-gradient(115deg,#8f8577 0 18px,#7d7266 18px 20px), repeating-linear-gradient(25deg,#8f857700 0 30px,#00000018 30px 32px)",hasPattern:true,look:"a crisp pressed texture with defined grout lines and natural stone depth",durability:"Sealed every few years, it holds up to freeze thaw and daily traffic.",value:"A stamped driveway reads as a premium upgrade and lifts curb appeal fast."},
+    {id:"stain",name:"Acid stain",blurb:"Marbled, translucent color etched into the slab.",swatch:"radial-gradient(circle at 30% 30%,#9a5b3c,#5f3320 70%), radial-gradient(circle at 70% 70%,#b8764e88,transparent 60%)",hasPattern:false,look:"a soft marbled color that shifts across the slab with a hand finished feel",durability:"The color penetrates the slab, so it will not chip or peel.",value:"A warm stained patio feels custom and photographs beautifully for listings."},
+    {id:"flake",name:"Epoxy flake",blurb:"Chip-broadcast coating. Tough, grippy, garage favorite.",swatch:"radial-gradient(1.5px 1.5px at 20% 30%,#cfcfcf 99%,transparent),radial-gradient(1.5px 1.5px at 60% 60%,#5a5a5a 99%,transparent),radial-gradient(1.5px 1.5px at 80% 25%,#8a8a8a 99%,transparent),linear-gradient(#6f6f6f,#5c5c5c)",hasPattern:false,look:"an even speckled chip surface with a clean satin coat over the top",durability:"Chemical and abrasion resistant, slip resistant, and easy to hose off.",value:"A finished garage floor is a quiet selling point buyers notice right away."},
+    {id:"metallic",name:"Metallic epoxy",blurb:"Poured pearlescent swirls with a mirror finish.",swatch:"conic-gradient(from 210deg at 40% 40%,#2b6d8f,#3aa0c4,#1c4a63,#2b6d8f)",hasPattern:false,look:"flowing pearlescent swirls under a glossy mirror like topcoat",durability:"Seamless and waterproof, best suited to covered or indoor slabs.",value:"A statement floor that turns a plain space into a showpiece."},
+    {id:"polished",name:"Polished concrete",blurb:"Ground and refined to a soft, low-glare sheen.",swatch:"linear-gradient(120deg,#c9c6bf,#a7a49c 45%,#d8d5ce 55%,#b2afa7)",hasPattern:false,look:"a smooth refined surface with a soft even sheen and no coating",durability:"Extremely long wearing and low maintenance, with nothing to peel.",value:"Clean, modern, and timeless, it suits both homes and storefronts."},
+    {id:"aggregate",name:"Exposed aggregate",blurb:"Washed surface that reveals the stone in the mix.",swatch:"radial-gradient(2px 2px at 25% 35%,#6b5f4e 99%,transparent),radial-gradient(2.5px 2.5px at 65% 55%,#463b2c 99%,transparent),radial-gradient(2px 2px at 80% 30%,#8a7c63 99%,transparent),linear-gradient(#b3a78f,#9c8f75)",hasPattern:false,look:"a textured surface with the stone in the mix washed to the top",durability:"Naturally slip resistant and hard wearing, ideal for driveways.",value:"A tactile, high traction finish that still looks refined at the curb."}
+  ];
+  var COLORS = [
+    {id:"slate",name:"Slate gray",hex:"#6b6f73"},{id:"charcoal",name:"Charcoal",hex:"#3a3b38"},
+    {id:"sandstone",name:"Sandstone",hex:"#c2a878"},{id:"clay",name:"Terracotta clay",hex:"#a5573a"},
+    {id:"coffee",name:"Coffee brown",hex:"#5e4632"},{id:"pewter",name:"Pewter",hex:"#8d8b84"}
+  ];
+  var PATTERNS = ["Ashlar slate","Random stone","Wood plank","Herringbone brick","European fan"];
+
+  var state = {photo:null,finish:"stamped",color:"slate",pattern:"Ashlar slate"};
+  var $ = function(id){return document.getElementById(id);};
+  function finishObj(){return FINISHES.filter(function(f){return f.id===state.finish;})[0];}
+  function colorObj(){return COLORS.filter(function(c){return c.id===state.color;})[0];}
+  function hexToRgb(hex){hex=hex.replace("#","");return{r:parseInt(hex.slice(0,2),16),g:parseInt(hex.slice(2,4),16),b:parseInt(hex.slice(4,6),16)};}
+
+  // ---- branding ----
+  $("tag").textContent = BRAND.tagline;
+  $("city").textContent = BRAND.name + " / " + BRAND.city;
+
+  // ---- build finish board ----
+  var board = $("board");
+  FINISHES.forEach(function(f){
+    var b = document.createElement("button");
+    b.className = "chip" + (f.id===state.finish?" on":"");
+    b.setAttribute("data-id",f.id);
+    b.innerHTML = '<div class="chip-sw" style="background:'+f.swatch+'"></div>'+
+      '<div class="chip-b"><div class="chip-n">'+f.name+'</div><div class="chip-d">'+f.blurb+'</div></div>';
+    b.onclick = function(){state.finish=f.id;syncFinishUI();buildPreview();};
+    board.appendChild(b);
+  });
+  // ---- colors ----
+  var colors = $("colors");
+  COLORS.forEach(function(c){
+    var d = document.createElement("div");
+    d.className = "swcol" + (c.id===state.color?" on":"");
+    d.setAttribute("data-id",c.id);
+    d.innerHTML = '<div class="swcol-c" style="background:'+c.hex+'"></div>'+c.name;
+    d.onclick = function(){state.color=c.id;syncColorUI();buildPreview();};
+    colors.appendChild(d);
+  });
+  // ---- patterns ----
+  var patterns = $("patterns");
+  PATTERNS.forEach(function(p){
+    var d = document.createElement("div");
+    d.className = "pat" + (p===state.pattern?" on":"");
+    d.setAttribute("data-p",p);
+    d.textContent = p;
+    d.onclick = function(){state.pattern=p;syncPatternUI();buildPreview();};
+    patterns.appendChild(d);
+  });
+
+  function syncFinishUI(){
+    Array.prototype.forEach.call(board.children,function(el){
+      el.className = "chip" + (el.getAttribute("data-id")===state.finish?" on":"");
+    });
+    $("patternWrap").style.display = finishObj().hasPattern ? "" : "none";
+  }
+  function syncColorUI(){
+    Array.prototype.forEach.call(colors.children,function(el){
+      el.className = "swcol" + (el.getAttribute("data-id")===state.color?" on":"");
+    });
+  }
+  function syncPatternUI(){
+    Array.prototype.forEach.call(patterns.children,function(el){
+      el.className = "pat" + (el.getAttribute("data-p")===state.pattern?" on":"");
+    });
+  }
+  syncFinishUI();
+
+  // ---- file upload ----
+  $("drop").onclick = function(){$("file").click();};
+  $("file").onchange = function(e){
+    var file = e.target.files && e.target.files[0]; if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      state.photo = ev.target.result;
+      $("beforeImg").src = state.photo;
+      $("dropWrap").classList.add("hidden");
+      $("stage").classList.remove("hidden");
+      $("visualize").disabled = false;
+      $("result").classList.add("hidden");
+      $("sent").classList.add("hidden");
+      $("leadForm").classList.remove("hidden");
+      buildPreview();
+    };
+    reader.readAsDataURL(file);
+  };
+  $("reset").onclick = function(){
+    state.photo=null; $("file").value="";
+    $("stage").classList.add("hidden"); $("dropWrap").classList.remove("hidden");
+    $("visualize").disabled=true; $("result").classList.add("hidden");
+  };
+
+  // ---- live style preview on canvas ----
+  function buildPreview(){
+    if(!state.photo) return;
+    var img = new Image();
+    img.onload = function(){
+      var c = document.createElement("canvas");
+      var scale = Math.min(1,1100/img.width);
+      c.width=img.width*scale; c.height=img.height*scale;
+      var ctx = c.getContext("2d");
+      ctx.drawImage(img,0,0,c.width,c.height);
+      var rgb = hexToRgb(colorObj().hex);
+      var wash = {stamped:.34,stain:.42,flake:.3,metallic:.36,polished:.16,aggregate:.28}[state.finish];
+      ctx.globalCompositeOperation="multiply";
+      ctx.fillStyle="rgba("+rgb.r+","+rgb.g+","+rgb.b+","+wash+")";
+      ctx.fillRect(0,0,c.width,c.height);
+      ctx.globalCompositeOperation="source-over";
+      if(state.finish==="flake"||state.finish==="aggregate"){
+        var n = state.finish==="flake"?2200:3200;
+        for(var i=0;i<n;i++){var t=120+Math.random()*120;ctx.fillStyle="rgba("+t+","+t+","+t+",0.5)";var s=state.finish==="flake"?1.6:1.2;ctx.fillRect(Math.random()*c.width,Math.random()*c.height,s,s);}
+      }
+      if(state.finish==="stamped"){
+        ctx.strokeStyle="rgba(0,0,0,0.16)";ctx.lineWidth=1;
+        var step=c.width/9, off=state.pattern==="Herringbone brick"?step/2:0;
+        for(var x=0;x<c.width;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+off,c.height);ctx.stroke();}
+        for(var y=0;y<c.height;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y+off/3);ctx.stroke();}
+      }
+      if(state.finish==="metallic"||state.finish==="polished"){
+        var g=ctx.createLinearGradient(0,0,c.width,c.height);
+        g.addColorStop(0,"rgba(255,255,255,0)");
+        g.addColorStop(.45,"rgba(255,255,255,"+(state.finish==="metallic"?.28:.16)+")");
+        g.addColorStop(.55,"rgba(255,255,255,0)");
+        ctx.fillStyle=g; ctx.fillRect(0,0,c.width,c.height);
+      }
+      $("afterImg").src = c.toDataURL("image/jpeg",.9);
+    };
+    img.src = state.photo;
+  }
+
+  // ---- slider drag ----
+  var frame = $("frame"), dragging=false;
+  function moveSlider(clientX){
+    var rect = frame.getBoundingClientRect();
+    var p = Math.max(0,Math.min(100,((clientX-rect.left)/rect.width)*100));
+    frame.style.setProperty("--pos",p+"%");
+  }
+  frame.addEventListener("pointerdown",function(e){dragging=true;moveSlider(e.clientX);});
+  frame.addEventListener("pointermove",function(e){if(dragging)moveSlider(e.clientX);});
+  window.addEventListener("pointerup",function(){dragging=false;});
+
+  // ---- visualize -> show spec + quote ----
+  $("visualize").onclick = function(){
+    var f = finishObj(), c = colorObj();
+    $("specTitle").textContent = f.name + " in " + c.name + (f.hasPattern ? ", " + state.pattern : "");
+    $("specDesc").textContent = "Your surface refinished as " + f.name.toLowerCase() + " in a " + c.name.toLowerCase() + " tone" +
+      (f.hasPattern ? " with a " + state.pattern.toLowerCase() + " pattern" : "") + ", giving " + f.look + ".";
+    $("specDur").textContent = f.durability;
+    $("specVal").textContent = f.value;
+    $("result").classList.remove("hidden");
+    frame.style.setProperty("--pos","45%");
+    $("result").scrollIntoView({behavior:"smooth",block:"start"});
+  };
+
+  // ---- lead form ----
+  function checkLead(){
+    var ok = $("fName").value.trim() && ($("fEmail").value.trim() || $("fPhone").value.trim());
+    $("send").disabled = !ok;
+  }
+  ["fName","fEmail","fPhone","fZip"].forEach(function(id){$(id).addEventListener("input",checkLead);});
+
+  $("send").onclick = function(){
+    var payload = {
+      name: $("fName").value.trim(),
+      email: $("fEmail").value.trim(),
+      phone: $("fPhone").value.trim(),
+      zip: $("fZip").value.trim(),
+      finish: finishObj().name,
+      color: colorObj().name,
+      pattern: finishObj().hasPattern ? state.pattern : "",
+      source: BRAND.name + " Concrete Visualizer"
+    };
+    // Send to GoHighLevel. text/plain is a CORS safe content type, so the
+    // browser sends it with no preflight and GHL still parses the JSON body.
+    if(WEBHOOK_URL){
+      try{
+        fetch(WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)})
+          .catch(function(err){console.warn("Lead send failed",err);});
+      }catch(err){console.warn("Lead send error",err);}
+    }
+    var first = payload.name.split(" ")[0] || "there";
+    $("sent").textContent = "Thanks, " + first + ". Your details are on the way to the " + BRAND.name +
+      " team. Expect a call within one business day.";
+    $("leadForm").classList.add("hidden");
+    $("sent").classList.remove("hidden");
+  };
+
+  // ---- optional: tell a parent page our height so an iframe can auto resize ----
+  function postHeight(){
+    if(window.parent!==window){
+      window.parent.postMessage({concreteVisualizerHeight:document.body.scrollHeight},"*");
+    }
+  }
+  new MutationObserver(postHeight).observe(document.body,{subtree:true,childList:true,attributes:true});
+  window.addEventListener("load",postHeight);
+})();
+</script>
+</body>
+</html>
